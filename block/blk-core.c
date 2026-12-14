@@ -1345,6 +1345,8 @@ void blk_finish_plug(struct blk_plug *plug)
 {
 	if (plug == current->plug) {
 		__blk_flush_plug(plug, false);
+		/* Ensure PF_BLOCK_TS is cleared before current->plug becomes NULL */
+		barrier();
 		current->plug = NULL;
 	}
 }
