@@ -273,7 +273,7 @@ static int dp_ctrl_read_link_status(struct dp_ctrl_private *ctrl,
 	while (--link_status_read_max_retries) {
 		len = drm_dp_dpcd_read_link_status(ctrl->aux->drm_aux,
 			link_status);
-		if (len != DP_LINK_STATUS_SIZE) {
+		if (len < 0) {
 			DP_ERR("DP link status read failed, err: %d\n", len);
 			ret = len;
 			break;
@@ -335,6 +335,7 @@ static u8 dp_ctrl_get_active_lanes(struct dp_ctrl_private *ctrl,
 static int dp_ctrl_link_training_1(struct dp_ctrl_private *ctrl)
 {
 	int tries, old_v_level, ret = -EINVAL;
+	int total_tries = 0;
 	u8 link_status[DP_LINK_STATUS_SIZE];
 	u8 pattern = 0;
 	int const maximum_retries = 5;
@@ -390,7 +391,25 @@ static int dp_ctrl_link_training_1(struct dp_ctrl_private *ctrl)
 		else
 			break;
 
+		if (++total_tries >= 20) {
+			DP_ERR("CR failed (total_tries=%d): ls=%02x %02x %02x %02x %02x %02x lanes=%d bw=%d v=%d p=%d\n",
+				total_tries,
+				link_status[0], link_status[1], link_status[2],
+				link_status[3], link_status[4], link_status[5],
+				ctrl->link->link_params.lane_count,
+				ctrl->link->link_params.bw_code,
+				ctrl->link->phy_params.v_level,
+				ctrl->link->phy_params.p_level);
+			ret = -ETIMEDOUT;
+			break;
+		}
+
 		if (ctrl->link->phy_params.v_level == ctrl->link->phy_params.max_v_level) {
+			DP_ERR("CR failed: ls=%02x %02x %02x %02x %02x %02x lanes=%d bw=%d\n",
+				link_status[0], link_status[1], link_status[2],
+				link_status[3], link_status[4], link_status[5],
+				ctrl->link->link_params.lane_count,
+				ctrl->link->link_params.bw_code);
 			DP_ERR_RATELIMITED_V("max v_level reached\n");
 			break;
 		}
@@ -671,7 +690,19 @@ static int dp_ctrl_enable_link_clock(struct dp_ctrl_private *ctrl)
 
 	DP_DEBUG("rate=%d\n", rate);
 
-	dp_ctrl_set_clock_rate(ctrl, "link_clk_src", type, rate);
+	{
+		struct dss_module_power *mp = &ctrl->parser->mp[type];
+		const char *link_name = "link_clk";
+		u32 i;
+
+		for (i = 0; i < mp->num_clk; i++) {
+			if (!strcmp(mp->clk_config[i].clk_name, "link_clk_src")) {
+				link_name = "link_clk_src";
+				break;
+			}
+		}
+		dp_ctrl_set_clock_rate(ctrl, (char *)link_name, type, rate);
+	}
 
 	if (ctrl->pll->pll_cfg) {
 		ret = ctrl->pll->pll_cfg(ctrl->pll, rate);

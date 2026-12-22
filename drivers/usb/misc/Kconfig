@@ -359,3 +359,10 @@ config USB_ONBOARD_DEV_USB5744
 	  during hub start-up configuration stage. It is must to enable this
 	  option on AMD Kria KR260 Robotics Starter Kit as this hub is
 	  connected to USB-SD converter which mounts the root filesystem.
+
+config USB_REDRIVER_PS5169
+	tristate "Parade PS5169 USB/DP Type-C Redriver"
+	depends on I2C && UCSI_QTI_GLINK
+	select REGMAP_I2C
+	help
+	  Parade PS5169 USB 3.2 and DisplayPort Alt Mode linear redriver driver.

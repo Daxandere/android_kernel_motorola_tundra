@@ -3083,6 +3083,8 @@ struct dp_catalog *dp_catalog_get(struct device *dev, struct dp_parser *parser)
 
 	catalog->dev = dev;
 	catalog->parser = parser;
+	/* SM8350 (Lahaina, 5nm-v1): avoid unclocked DP_HW_VERSION MMIO read in dp_init_sub_modules() */
+	catalog->dp_core_version = 0x10020003;
 
 	catalog->read = dp_read_hw;
 	catalog->write = dp_write_hw;
