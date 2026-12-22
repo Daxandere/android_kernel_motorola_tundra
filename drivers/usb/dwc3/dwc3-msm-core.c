@@ -6084,7 +6084,7 @@ static void dwc3_core_complete(struct device *dev);
 static void dwc3_msm_override_pm_ops(struct device *dev, struct dev_pm_ops *pm_ops,
 					bool is_host)
 {
-	if (!dev->driver || !dev->driver->pm) {
+	if (!dev || !dev->driver || !dev->driver->pm) {
 		dev_err(dev, "can't override PM OPs\n");
 		return;
 	}
@@ -7378,6 +7378,14 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 		usb_role_switch_set_role(mdwc->dwc3_drd_sw, USB_ROLE_HOST);
 		if (dwc->dr_mode == USB_DR_MODE_OTG)
 			flush_work(&dwc->drd_work);
+		if (!dwc->xhci) {
+			dev_err(mdwc->dev, "%s: xhci not initialized after role switch\n",
+				__func__);
+			usb_unregister_notify(&mdwc->host_nb);
+			pm_runtime_mark_last_busy(mdwc->dev);
+			pm_runtime_put_sync_autosuspend(mdwc->dev);
+			return -ENODEV;
+		}
 		dwc3_msm_override_pm_ops(&dwc->xhci->dev, mdwc->xhci_pm_ops, true);
 		mdwc->in_host_mode = true;
 		pm_runtime_use_autosuspend(&dwc->xhci->dev);

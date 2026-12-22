@@ -411,9 +411,12 @@ static int xhci_generic_plat_probe(struct platform_device *pdev)
 	 */
 	for (sysdev = &pdev->dev; sysdev; sysdev = sysdev->parent) {
 		if (is_of_node(sysdev->fwnode) ||
-			is_acpi_device_node(sysdev->fwnode))
+			is_acpi_device_node(sysdev->fwnode)) {
+			if (sysdev->parent &&
+			    device_property_read_bool(sysdev, "linux,sysdev_is_parent"))
+				continue;
 			break;
-		else if (dev_is_pci(sysdev))
+		} else if (dev_is_pci(sysdev))
 			break;
 	}
 
