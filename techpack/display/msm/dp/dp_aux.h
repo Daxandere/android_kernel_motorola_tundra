@@ -50,6 +50,8 @@ struct dp_aux {
 	u32 state;
 
 	bool read;
+	int dp_aux_switch_enable_gpio;
+	int dp_aux_switch_flip_gpio;
 
 	struct mutex *access_lock;
 	void *ipc_log_context;

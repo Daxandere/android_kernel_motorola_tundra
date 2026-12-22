@@ -354,6 +354,14 @@ config QCOM_GLINK
 	  all the edges present in the device.
 	  Say M if you want to enable this module.
 
+config QTI_ALTMODE_GLINK
+	tristate "Qualcomm Technologies, Inc. Altmode Glink driver"
+	depends on QTI_PMIC_GLINK
+	select DRM_DISPLAY_HELPER
+	select DRM_DISPLAY_DP_HELPER
+	help
+	  Altmode Glink driver for USB Type-C DisplayPort Alt Mode over pmic_glink.
+
 config QTI_PMIC_GLINK
 	tristate "Enable support for PMIC GLINK"
 	depends on RPMSG

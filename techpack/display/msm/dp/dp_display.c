@@ -236,7 +236,7 @@ static irqreturn_t dp_display_irq(int irq, void *dev_id)
 {
 	struct dp_display_private *dp = dev_id;
 
-	if (!dp) {
+	if (!dp || !dp->hpd || !dp->ctrl || !dp->aux) {
 		DP_ERR("invalid data\n");
 		return IRQ_NONE;
 	}
@@ -3961,7 +3961,7 @@ static void dp_display_remove(struct platform_device *pdev)
 	struct dp_display_private *dp;
 
 	if (!pdev)
-		return -EINVAL;
+		return;
 
 	dp = platform_get_drvdata(pdev);
 

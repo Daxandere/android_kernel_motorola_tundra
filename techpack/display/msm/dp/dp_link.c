@@ -900,8 +900,8 @@ static void dp_link_parse_sink_status_field(struct dp_link_private *link)
 
 	len = drm_dp_dpcd_read_link_status(link->aux->drm_aux,
 		link->link_status);
-	if (len < DP_LINK_STATUS_SIZE)
-		DP_ERR("DP link status read failed\n");
+	if (len < 0)
+		DP_ERR("DP link status read failed, err: %d\n", len);
 	dp_link_parse_request(link);
 }
 

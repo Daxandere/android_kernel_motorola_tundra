@@ -5,6 +5,7 @@
  */
 
 #include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/of_platform.h>
 
 #include "dp_parser.h"
@@ -643,7 +644,7 @@ static int dp_parser_clock(struct dp_parser *parser)
 			if (clock_mmrm) {
 				clk->type = DSS_CLK_MMRM;
 				clk->mmrm.clk_id = clock_mmrm;
-			} else if (!strcmp(clk_name, "link_clk_src")) {
+			} else if (!strcmp(clk_name, "link_clk_src") || !strcmp(clk_name, "link_clk")) {
 				clk->type = DSS_CLK_PCLK;
 			} else {
 				clk->type = DSS_CLK_AHB;

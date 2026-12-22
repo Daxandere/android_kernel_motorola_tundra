@@ -559,6 +559,10 @@ static void msm_ssphy_qmp_setmode(struct msm_ssphy_qmp *phy, u32 mode)
 	readl_relaxed(phy->base + phy->phy_reg[USB3_DP_COM_PHY_MODE_CTRL]);
 }
 
+#if IS_ENABLED(CONFIG_USB_REDRIVER_PS5169)
+extern int ps5169_get_orientation_gpio(void);
+#endif
+
 static void usb_qmp_update_portselect_phymode(struct msm_ssphy_qmp *phy)
 {
 	int val;
@@ -569,6 +573,15 @@ static void usb_qmp_update_portselect_phymode(struct msm_ssphy_qmp *phy)
 		val = SW_PORTSELECT_MX;
 	else if (phy->phy.flags & PHY_LANE_B)
 		val = SW_PORTSELECT | SW_PORTSELECT_MX;
+#if IS_ENABLED(CONFIG_USB_REDRIVER_PS5169)
+	if (val < 0) {
+		int ori = ps5169_get_orientation_gpio();
+		if (ori == 0)
+			val = SW_PORTSELECT_MX;
+		else if (ori == 1)
+			val = SW_PORTSELECT | SW_PORTSELECT_MX;
+	}
+#endif
 
 	/* PHY must be powered up before updating portselect and phymode. */
 	usb_qmp_powerup_phy(phy);

@@ -197,6 +197,13 @@ static void dp_catalog_ctrl_phy_lane_cfg_v420(struct dp_catalog_ctrl *ctrl,
 	}
 
 	catalog = dp_catalog_get_priv_v420(ctrl);
+	if (catalog->io && catalog->io->usb3_dp_com) {
+		io_data = catalog->io->usb3_dp_com;
+		dp_write(USB3_DP_COM_TYPEC_CTRL, flipped ? 0x03 : 0x02);
+		wmb();
+		DP_INFO("v420 usb3_dp_com TYPEC_CTRL=0x%x (flip=%d, lanes=%d)\n",
+			flipped ? 0x03 : 0x02, flipped, ln_cnt);
+	}
 	io_data = catalog->io->dp_phy;
 
 	info |= (ln_cnt & 0x0F);

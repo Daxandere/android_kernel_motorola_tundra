@@ -5,6 +5,8 @@
  */
 
 #include <linux/delay.h>
+#include <linux/gpio.h>
+#include <linux/of_gpio.h>
 
 #if IS_ENABLED(CONFIG_QCOM_DP_FSA4480_I2C)
 #include <linux/soc/qcom/fsa4480-i2c.h>
@@ -876,6 +878,43 @@ end:
 }
 #endif
 
+#if IS_ENABLED(CONFIG_USB_REDRIVER_PS5169)
+extern void ps5169_dp_notify(bool enable, int orientation);
+#endif
+
+static int dp_aux_configure_mmi_gpio_switch(struct dp_aux *dp_aux,
+		bool enable, int orientation)
+{
+	bool switch_enable = false;
+	bool switch_flip = false;
+
+	if (!dp_aux)
+		return -EINVAL;
+
+	if (orientation == ORIENTATION_CC1 && enable) {
+		switch_enable = true;
+		switch_flip = false;
+	} else if (orientation == ORIENTATION_CC2 && enable) {
+		switch_enable = true;
+		switch_flip = true;
+	}
+
+	if (gpio_is_valid(dp_aux->dp_aux_switch_enable_gpio))
+		gpio_set_value(dp_aux->dp_aux_switch_enable_gpio,
+			switch_enable ? 0 : 1);
+	if (gpio_is_valid(dp_aux->dp_aux_switch_flip_gpio))
+		gpio_set_value(dp_aux->dp_aux_switch_flip_gpio,
+			switch_flip ? 1 : 0);
+
+#if IS_ENABLED(CONFIG_USB_REDRIVER_PS5169)
+	ps5169_dp_notify(enable, orientation);
+#endif
+
+	DP_INFO("dp_aux_switch: en=%d, cc=%d, sw_en=%d, sw_flip=%d\n",
+		enable, orientation, switch_enable, switch_flip);
+	return 0;
+}
+
 struct dp_aux *dp_aux_get(struct device *dev, struct dp_catalog_aux *catalog,
 		struct dp_parser *parser, struct device_node *aux_switch,
 		struct dp_aux_bridge *aux_bridge, void *ipc_log_context,
@@ -936,6 +975,43 @@ struct dp_aux *dp_aux_get(struct device *dev, struct dp_catalog_aux *catalog,
 			dp_aux->switch_unregister_notifier = wcd_usbss_unreg_notifier;
 		}
 #endif
+	}
+
+	dp_aux->dp_aux_switch_enable_gpio = -EINVAL;
+	dp_aux->dp_aux_switch_flip_gpio = -EINVAL;
+	if (dev && dev->of_node) {
+		dp_aux->dp_aux_switch_enable_gpio = of_get_named_gpio(dev->of_node,
+			"mmi,aux-switch-enable-gpio", 0);
+		if (gpio_is_valid(dp_aux->dp_aux_switch_enable_gpio)) {
+			rc = devm_gpio_request_one(dev, dp_aux->dp_aux_switch_enable_gpio,
+				GPIOF_OUT_INIT_HIGH, "aux-switch-enable-gpio");
+			if (rc < 0) {
+				DP_ERR("Failed to request switch_enable_gpio: %d\n",
+					dp_aux->dp_aux_switch_enable_gpio);
+				dp_aux->dp_aux_switch_enable_gpio = -EINVAL;
+			}
+		}
+		dp_aux->dp_aux_switch_flip_gpio = of_get_named_gpio(dev->of_node,
+			"mmi,aux-switch-flip-gpio", 0);
+		if (gpio_is_valid(dp_aux->dp_aux_switch_flip_gpio)) {
+			rc = devm_gpio_request_one(dev, dp_aux->dp_aux_switch_flip_gpio,
+				GPIOF_OUT_INIT_LOW, "aux-switch-flip-gpio");
+			if (rc < 0) {
+				DP_ERR("Failed to request switch_flip_gpio: %d\n",
+					dp_aux->dp_aux_switch_flip_gpio);
+				dp_aux->dp_aux_switch_flip_gpio = -EINVAL;
+			}
+		}
+		if (gpio_is_valid(dp_aux->dp_aux_switch_flip_gpio)) {
+			dp_aux->switch_configure = dp_aux_configure_mmi_gpio_switch;
+			dp_aux->switch_register_notifier = NULL;
+			dp_aux->switch_unregister_notifier = NULL;
+			DP_INFO("mmi gpio aux switch enabled (en=%d, flip=%d)\n",
+				dp_aux->dp_aux_switch_enable_gpio,
+				dp_aux->dp_aux_switch_flip_gpio);
+		} else {
+			dp_aux->dp_aux_switch_enable_gpio = -EINVAL;
+		}
 	}
 
 	return dp_aux;

@@ -744,6 +744,9 @@ static long dp_pll_link_clk_round(struct clk_hw *hw, unsigned long rate,
 
 static unsigned long dp_pll_vco_div_clk_get_rate(struct dp_pll *pll)
 {
+	if (!pll || !pll->clk_factor)
+		return 0;
+
 	if (pll->vco_rate == DP_VCO_HSCLK_RATE_8100MHZDIV1000)
 		return (pll->vco_rate / (6 * pll->clk_factor));
 	else if (pll->vco_rate == DP_VCO_HSCLK_RATE_5400MHZDIV1000)
@@ -833,14 +836,14 @@ int dp_pll_clock_register_5nm(struct dp_pll *pll)
 	if (!pll->clk_data)
 		return -ENOMEM;
 
-	pll->clk_data->clks = kcalloc(DP_PLL_NUM_CLKS, sizeof(struct clk *),
+	pll->clk_data->clks = kcalloc(6, sizeof(struct clk *),
 			GFP_KERNEL);
 	if (!pll->clk_data->clks) {
 		kfree(pll->clk_data);
 		return -ENOMEM;
 	}
 
-	pll->clk_data->clk_num = DP_PLL_NUM_CLKS;
+	pll->clk_data->clk_num = 6;
 	pll->priv = &dp_pdb;
 	dp_pdb.pll = pll;
 	dp_pdb.pll_params = pll_params;
@@ -859,6 +862,9 @@ int dp_pll_clock_register_5nm(struct dp_pll *pll)
 		DP_ERR("Clock register failed rc=%d\n", rc);
 		goto clk_reg_fail;
 	}
+
+	/* Lahaina DTS (mdss-5nm-pll-clk.h) defines DP_PHY_PLL_VCO_DIV_CLK = 5 */
+	pll->clk_data->clks[5] = pll->clk_data->clks[1];
 
 	rc = of_clk_add_provider(pdev->dev.of_node,
 			of_clk_src_onecell_get, pll->clk_data);

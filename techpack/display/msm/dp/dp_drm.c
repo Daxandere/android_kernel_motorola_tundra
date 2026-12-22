@@ -60,6 +60,7 @@ void convert_to_drm_mode(const struct dp_display_mode *dp_mode,
 }
 
 static int dp_bridge_attach(struct drm_bridge *dp_bridge,
+				struct drm_encoder *encoder,
 				enum drm_bridge_attach_flags flags)
 {
 	struct dp_bridge *bridge = to_dp_bridge(dp_bridge);
@@ -619,6 +620,54 @@ int dp_connector_atomic_check(struct drm_connector *connector,
 	return 0;
 }
 
+static int dp_mode_priority(const struct drm_display_mode *m)
+{
+	if (m->type & DRM_MODE_TYPE_PREFERRED)
+		return 3;
+	if (drm_mode_vrefresh(m) == 60)
+		return 2;
+	return 1;
+}
+
+/*
+ * Keep one mode per (hdisplay, vdisplay) so SurfaceFlinger idle timer
+ * does not flap an external HDMI/DP monitor between 60Hz and 50Hz.
+ */
+static int dp_connector_dedup_probed_modes(struct drm_connector *connector)
+{
+	struct drm_display_mode *cur, *tmp, *other;
+	int count = 0;
+
+	list_for_each_entry_safe(cur, tmp, &connector->probed_modes, head) {
+		bool drop = false;
+		bool seen_cur = false;
+
+		list_for_each_entry(other, &connector->probed_modes, head) {
+			if (other == cur) {
+				seen_cur = true;
+				continue;
+			}
+			if (other->hdisplay != cur->hdisplay ||
+			    other->vdisplay != cur->vdisplay)
+				continue;
+			if (dp_mode_priority(other) > dp_mode_priority(cur) ||
+			    (dp_mode_priority(other) == dp_mode_priority(cur) && !seen_cur)) {
+				drop = true;
+				break;
+			}
+		}
+
+		if (drop) {
+			list_del(&cur->head);
+			drm_mode_destroy(connector->dev, cur);
+		} else {
+			count++;
+		}
+	}
+
+	return count;
+}
+
 int dp_connector_get_modes(struct drm_connector *connector,
 		void *display, const struct msm_resource_caps_info *avail_res)
 {
@@ -657,6 +706,8 @@ int dp_connector_get_modes(struct drm_connector *connector,
 		}
 		if (dp_mode->timing.pixel_clk_khz) /* valid DP mode */
 			rc = dp_connector_add_custom_mode(connector, dp_mode);
+		if (rc > 0)
+			rc = dp_connector_dedup_probed_modes(connector);
 	} else {
 		DP_ERR("No sink connected\n");
 	}
@@ -695,11 +746,13 @@ int dp_drm_bridge_init(void *data, struct drm_encoder *encoder,
 	dev = display->drm_dev;
 	bridge->display = display;
 	bridge->base.funcs = &dp_bridge_ops;
+	/* drm_bridge_attach() takes references on 6.18; this initial one is ours */
+	kref_init(&bridge->base.refcount);
 	bridge->base.encoder = encoder;
 
 	priv = dev->dev_private;
 
-	rc = drm_bridge_attach(encoder, &bridge->base, NULL, 0);
+	rc = drm_bridge_attach(encoder, &bridge->base, NULL, DRM_BRIDGE_ATTACH_NO_CONNECTOR);
 	if (rc) {
 		DP_ERR("failed to attach bridge, rc=%d\n", rc);
 		goto error_free_bridge;
@@ -776,7 +829,7 @@ enum drm_mode_status dp_connector_mode_valid(struct drm_connector *connector,
 
 validate_mode:
 	return dp_disp->validate_mode(dp_disp, sde_conn->drv_panel,
-			mode, &avail_dp_res);
+			(struct drm_display_mode *)mode, &avail_dp_res);
 }
 
 int dp_connector_update_pps(struct drm_connector *connector,
@@ -819,7 +872,7 @@ int dp_connector_install_properties(void *display, struct drm_connector *conn)
 	 */
 	if (!base_conn->colorspace_property) {
 		/* This is the base connector. create the drm property */
-		rc = drm_mode_create_dp_colorspace_property(base_conn);
+		rc = drm_mode_create_dp_colorspace_property(base_conn, 0);
 		if (rc)
 			return rc;
 	} else {

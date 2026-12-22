@@ -1,3 +1,4 @@
+#include <linux/pinctrl/consumer.h>
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2021-2024, Qualcomm Innovation Center, Inc. All rights reserved.
@@ -231,11 +232,11 @@ static int dp_power_clk_init(struct dp_power_private *power, bool enable)
 		}
 
 		power->xo_clk = clk_get(dev, "rpmh_cxo_clk");
+		if (IS_ERR(power->xo_clk))
+			power->xo_clk = clk_get(dev, "core_usb_ref_clk_src");
 		if (IS_ERR(power->xo_clk)) {
-			DP_ERR("Unable to get XO clk: %d\n", PTR_ERR(power->xo_clk));
-			rc = PTR_ERR(power->xo_clk);
+			DP_WARN("Unable to get XO clk: %ld\n", PTR_ERR(power->xo_clk));
 			power->xo_clk = NULL;
-			goto err_xo_clk;
 		}
 
 		if (power->parser->has_mst) {
@@ -251,11 +252,9 @@ static int dp_power_clk_init(struct dp_power_private *power, bool enable)
 
 		power->link_clk_rcg = clk_get(dev, "link_clk_src");
 		if (IS_ERR(power->link_clk_rcg)) {
-			DP_ERR("Unable to get DP link clk RCG: %ld\n",
+			DP_WARN("Unable to get DP link clk RCG: %ld\n",
 					PTR_ERR(power->link_clk_rcg));
-			rc = PTR_ERR(power->link_clk_rcg);
 			power->link_clk_rcg = NULL;
-			goto err_link_clk_rcg;
 		}
 
 		/* If link_parent node is available, convert clk rates to HZ for byte2 ops */
@@ -291,7 +290,8 @@ err_link_clk_rcg:
 	if (power->pixel1_clk_rcg)
 		clk_put(power->pixel1_clk_rcg);
 err_pixel1_clk_rcg:
-	clk_put(power->xo_clk);
+	if (power->xo_clk)
+		clk_put(power->xo_clk);
 err_xo_clk:
 	clk_put(power->pixel_parent);
 err_pixel_parent:
@@ -344,7 +344,7 @@ static int dp_power_park_module(struct dp_power_private *power, enum dp_pm_type 
 		goto exit;
 	}
 
-	mp->clk_config->rate = XO_CLK_KHZ * 1000;
+	mp->clk_config->rate = XO_CLK_KHZ * power->pll->clk_factor;
 	rc = msm_dss_clk_set_rate(mp->clk_config, mp->num_clk);
 	if (rc) {
 		DP_ERR("failed to set clk rate.\n");
@@ -462,7 +462,7 @@ static int dp_power_clk_enable(struct dp_power *dp_power,
 			}
 		}
 
-		if (pm_type == DP_LINK_PM && power->link_parent) {
+		if (pm_type == DP_LINK_PM && power->link_parent && power->link_clk_rcg) {
 			rc = clk_set_parent(power->link_clk_rcg, power->link_parent);
 			if (rc) {
 				DP_ERR("failed to set link parent\n");
