@@ -1,3 +1,51 @@
+# Android Kernel for Motorola Edge 30 Fusion (`tundra`)
+
+Linux kernel source tree (`seventeen` branch) for **Motorola Edge 30 Fusion (`tundra`)**, licensed under **GPL-2.0** (`COPYING` and `LICENSES/` kept intact).
+
+## Derivative Notice
+
+This repository is a derivative fork of [`PixelOS-Devices/android_kernel_motorola_tundra`](https://github.com/PixelOS-Devices/android_kernel_motorola_tundra) and `raghavt20`'s Linux 6.18 `torracat` bringup, built on top of Android Common Kernel `android17-6.18` (`6.18.38` base).
+
+## Device
+
+- **Device:** Motorola Edge 30 Fusion (`tundra`)
+- **SoC:** Qualcomm Snapdragon 888+ (`SM8350` / `lahaina`)
+- **Branch:** `seventeen`
+
+## Custom Changes
+
+| Commit | Summary |
+|---|---|
+| `1e4fe86e7` | Fix `blk_finish_plug` on Linux `6.18`: add a compiler barrier and a NULL check in `blk_plug_invalidate_ts` |
+| `2499adfb6` | Fix USB-C host/OTG SMMU panic: add `usb-role-switch` in `dwc3@a600000`, NULL guards in `dwc3-msm-core`, and honor `linux,sysdev_is_parent` in `xhci-plat` |
+| `105b54dfc` | Enable and fix DisplayPort Alt Mode over USB-C (`altmode-glink`, `ps5169`, `dp_*` fixes) |
+| `8dd6016af` | Drop `reboot=warm` from `CONFIG_CMDLINE` and add `tundra-panic-warm`: cold normal reboot (fixes PM8350B Type-C latch), warm reboot only on panic to preserve `ramoops` |
+
+## Build
+
+Kernel builds follow the Android inline build flow using the device defconfig fragment:
+
+- **Defconfig:** `vendor/tundra.config` (`arch/arm64/configs/vendor/tundra.config`)
+- **Image target:** `m bootimage`
+
+## Known Limitations
+
+- After a panic triggers a warm reboot, USB host / external DAC does not enumerate until the next normal (cold) reboot.
+- Watchdog bites and hard hangs bypass the panic notifier and do not preserve `ramoops`.
+
+## Credits
+
+- **raghavt20** — Linux 6.18 `torracat` bringup
+- **PixelOS-Devices** — `android_kernel_motorola_tundra` fork
+- **LineageOS** — Android 17 / LineageOS 24.0 integration
+- **Google ACK** — `android17-6.18` (`6.18.38`) base
+
+## Source Availability
+
+Complete source code, commit history, and original `COPYING` / `LICENSES/` files are published under GPL-2.0 in `Daxandere/android_kernel_motorola_tundra` (`seventeen` branch).
+
+---
+
 # How do I submit patches to Android Common Kernels
 
 1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
