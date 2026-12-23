@@ -43,3 +43,4 @@ obj-$(CONFIG_POWER_MLXBF) += pwr-mlxbf.o
 
 # tundra (from seventeen-6.1)
 obj-$(CONFIG_POWER_RESET_QCOM_REBOOT_REASON) += qcom-reboot-reason.o
+obj-$(CONFIG_TUNDRA_PANIC_WARM_RESET) += tundra-panic-warm.o
