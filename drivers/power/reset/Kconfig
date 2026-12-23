@@ -9,6 +9,18 @@ menuconfig POWER_RESET
 
 if POWER_RESET
 
+config TUNDRA_PANIC_WARM_RESET
+	bool "Use warm reset after kernel panic on Tundra"
+	depends on ARCH_QCOM
+	default y
+	help
+	  Keep warm-reset behavior for the controlled panic timeout path on
+	  Motorola Edge 30 Fusion (tundra), preserving ramoops diagnostics.
+
+	  Normal reboots default to cold reset because warm reset can leave
+	  the PM8350B Type-C block latched. Watchdog resets and hard hangs do
+	  not execute panic notifiers and are not affected by this option.
+
 config POWER_RESET_AS3722
 	bool "ams AS3722 power-off driver"
 	depends on MFD_AS3722
