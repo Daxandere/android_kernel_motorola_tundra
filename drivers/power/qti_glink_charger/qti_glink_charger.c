@@ -931,7 +931,7 @@ static int qti_charger_get_partner_prop(struct qti_charger *chg, enum power_supp
 			return rc;
 		}
 	} else if (!strlen(partner_psy_name)) {
-		return 0;
+		return -ENODEV;
 	}
 
 	if (!chg->partner_charger) {
